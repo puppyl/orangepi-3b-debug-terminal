@@ -18,8 +18,6 @@ jobs:
           alias_url=https://dl.armbian.com/orangepi3b/Trixie_current_minimal
           curl --fail --silent --show-error --location --retry 3 \
             "${alias_url}.sha" --output "$RUNNER_TEMP/armbian.sha"
-          entry=$(grep -E '^[[:xdigit:]]{64} [ *][A-Za-z0-9._-]+\.img\.xz$' "$RUNNER_TEMP/armbian.sha")
-          printf 'Official checksum record %s\n' "$entry"
           location=$(curl --silent --show-error --head --write-out '%{redirect_url}' \
             --output /dev/null "$alias_url")
           case "$location" in
@@ -28,3 +26,16 @@ jobs:
             '') printf 'Download source %s\n' "$alias_url" ;;
             *) printf 'The board link uses a separate download mirror.\n' ;;
           esac
+          python3 - "$RUNNER_TEMP/armbian.sha" <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+          raw = Path(sys.argv[1]).read_bytes()
+          digests = re.findall(rb'\b[a-fA-F0-9]{64}\b', raw)
+          names = re.findall(rb'[A-Za-z0-9._-]+\.img\.xz\b', raw)
+          if len(set(digests)) != 1:
+              raise SystemExit(f'Expected one checksum, got {len(set(digests))} in {len(raw)} bytes')
+          print("Official SHA-256", digests[0].decode())
+          if names:
+              print("Official image filename", names[0].decode())
+          PY
