@@ -34,7 +34,8 @@ if [[ "$profile" == hardware ]]; then
         --defaults "$overlay/hotspot-defaults.json"
     dtc -@ -I dts -O dtb -o "$out/hardware/opi-terminal.dtbo" "$out/hardware/opi-terminal.dtso"
     (cd "$out/hardware" && sha256sum -c ./*.sha256)
-    cp "$out/hardware/"{opi-terminal.dtbo,sitronix,st7796u.bin,display.env} "$overlay/"
+    cp -- "$out/hardware/opi-terminal.dtbo" "$out/hardware/sitronix,st7796u.bin" \
+        "$out/hardware/display.env" "$overlay/"
     cp "$project/armbian/userpatches/opi-panel-initramfs" "$overlay/"
 else
     python3 "$project/scripts/hardware.py" --allow-incomplete --report "$out/hardware-report.md" \

@@ -16,6 +16,7 @@ on:
     paths:
       - '.github/workflows/build-all.yml'
       - 'config/hardware.yaml'
+      - 'scripts/build-image.sh'
       - 'scripts/verify-image.sh'
       - 'scripts/verify-overlay.py'
       - 'scripts/hardware.py'
