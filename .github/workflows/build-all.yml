@@ -16,6 +16,9 @@ on:
     paths:
       - '.github/workflows/build-all.yml'
       - 'config/hardware.yaml'
+      - 'scripts/verify-image.sh'
+      - 'scripts/verify-overlay.py'
+      - 'scripts/hardware.py'
 
 permissions:
   contents: read

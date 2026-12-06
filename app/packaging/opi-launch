@@ -15,7 +15,7 @@ panel_node() {
 }
 
 discover() {
-    fb= card= touch=
+    fb='' card='' touch=''
     local path name
     for path in /sys/class/graphics/fb[0-9]*; do
         name="${path##*/}"
@@ -54,7 +54,7 @@ for attempt in {1..30}; do
     sleep 1
 done
 if [[ "$ready" != yes || ( "${OPI_REQUIRE_TOUCH:-yes}" == yes && ! -r "$touch" ) ]]; then
-    echo 'SPI display or GT911 device did not become available' >&2
+    echo "SPI display or GT911 device did not become available after $attempt attempts" >&2
     exit 1
 fi
 export OPI_FB_DEVICE="$fb" OPI_DRM_DEVICE="$card" OPI_TOUCH_DEVICE="$touch"

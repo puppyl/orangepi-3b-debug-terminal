@@ -63,7 +63,7 @@ for flag in CONFIG_SPI_ROCKCHIP CONFIG_I2C_RK3X CONFIG_DRM_PANEL_MIPI_DBI \
     grep -E "^$flag=[ym]$" "$out/kernel.config"
 done > "$out/driver-evidence.txt"
 for pattern in panel-mipi-dbi goodix cp210x ch341 ftdi_sio sprdwl; do
-    if [[ -f "$modules/modules.builtin" ]] && grep -E "/$pattern[^/]*\.ko$" "$modules/modules.builtin"; then
+    if [[ -f "$modules/modules.builtin" ]] && grep -E "/${pattern}[^/]*\.ko$" "$modules/modules.builtin"; then
         continue
     fi
     find "$modules" -type f -name "$pattern*.ko*" | sed "s|$root/||" | grep .

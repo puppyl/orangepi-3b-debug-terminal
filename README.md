@@ -1,23 +1,22 @@
 # Orange Pi 3B Debug Terminal
 
-Armbian Debian 13 arm64 firmware for the Orange Pi 3B V1.1.1. The base
-pre-release covers Ethernet, SSH and kernel driver bring-up. The SPI display
-and GT911 remain disabled until the actual wiring and module parameters are
-confirmed. All compilation runs on standard GitHub-hosted runners.
+A bootable Armbian Debian 13 ARM64 project for the Orange Pi 3B V1.1.1 with
+a 320 × 480 ST7796U panel, GT911 touch and a Qt Widgets LinuxFB application.
+The terminal provides LCD patterns, multi-touch tests, CP2102/CH341/FT232
+serial access, a NetworkManager WPA2 hotspot, and system diagnostics.
 
-## Base image
+| Profile | Contents |
+| --- | --- |
+| hardware | LCD, GT911, boot-time kiosk, communications and diagnostics |
+| qt-base | Communications, diagnostics and the installed Qt application |
+| base | Minimal system, communications and recovery tools |
 
-Open **Actions → Build Armbian Base Image** or download the corresponding
-pre-release from **Releases**. Verify the SHA-256 before writing the compressed
-image to a TF card with an image writer that supports XZ. Start with TF; once
-TF boot is confirmed, use the Armbian installer for supported eMMC installation.
+Use **Actions → Build Complete Armbian Firmware** to build the hardware
+or Qt-base image. Release files include the compressed image, its SHA-256 and
+a build and test report. The standalone Qt workflow builds an ARM64 Deb.
 
-On the first boot, connect a 3.3 V USB-UART adapter to the board's dedicated
-debug connector (1500000 8N1, cross TX/RX, common GND, no power lead). Set the
-password when the UART prompts for the `opiadmin` account. Connect Ethernet
-and find the IP in the DHCP lease table. Log in as `opiadmin` over SSH. The
-image stores a locked root password and receives its administrator password at
-deployment.
+Current releases are candidates until the V1.1.1 board passes the acceptance
+checklist. The display uses a minimal datasheet initialization sequence while
+the display manufacturer's settings are being identified.
 
-Static image verification is recorded in the build artifact and pre-release.
-Boot, Ethernet, SSH, USB serial and Wi-Fi AP need V1.1.1 hardware acceptance.
+[Hardware and adapter wiring](docs/HARDWARE.md) · [Build](docs/BUILD.md) · [Deploy and recover](docs/DEPLOY.md) · [Hardware acceptance](docs/TEST.md) · [Known issues](docs/KNOWN_ISSUES.md)
