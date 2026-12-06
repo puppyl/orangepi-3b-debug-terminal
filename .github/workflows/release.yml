@@ -5,6 +5,9 @@ on:
       profile:
         type: string
         required: true
+      source:
+        type: string
+        default: source
       artifact:
         type: string
         required: true
@@ -26,6 +29,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PROFILE: ${{ inputs.profile }}
+          SOURCE: ${{ inputs.source }}
         run: |
           cd out
           case "$PROFILE" in base|qt-base|hardware) ;; *) exit 2;; esac
@@ -40,7 +44,8 @@ jobs:
             (cd qt && sha256sum -c SHA256SUMS)
             assets+=(./qt/*.deb ./qt/opi-terminal ./qt/SHA256SUMS ./qt/opi-ctest.log)
           fi
-          tag="v0.1.0-${PROFILE}.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
+          case "$SOURCE" in source) flavor="$PROFILE";; official) flavor="$PROFILE-official";; *) exit 2;; esac
+          tag="v0.1.0-${flavor}.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --prerelease --title "Orange Pi 3B ${PROFILE} ${GITHUB_RUN_NUMBER}" \
+            --prerelease --title "Orange Pi 3B ${flavor} ${GITHUB_RUN_NUMBER}" \
             --notes-file test-report.md "${assets[@]}"

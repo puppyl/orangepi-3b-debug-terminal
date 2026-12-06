@@ -13,6 +13,7 @@ values = dict(line.split("=", 1) for line in
 digest = (out / (asset.name + ".sha256")).read_text().split()[0]
 manifest = {
     "profile": sys.argv[5],
+    "image_source": sys.argv[6],
     "board": "Orange Pi 3B V1.1.1",
     "userspace": "Debian 13 Trixie arm64",
     "hardware_status": "awaiting on-board verification",

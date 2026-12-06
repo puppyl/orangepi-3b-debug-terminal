@@ -1,0 +1,81 @@
+name: Build firmware from the official Armbian image
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-prebuilt.yml'
+      - 'config/prebuilt.lock'
+      - 'scripts/customize-prebuilt.sh'
+
+permissions:
+  contents: read
+
+jobs:
+  qt:
+    permissions:
+      contents: write
+    uses: ./.github/workflows/build-qt.yml
+  image:
+    needs: qt
+    if: github.event.repository.visibility == 'public'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: armbian/build
+          ref: 49b220bd2c350cf915b6554047641be7c6b978f6
+          path: .armbian
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: opi-terminal-arm64
+          path: out/qt
+      - name: Prepare the native ARM64 runner
+        run: |
+          bash scripts/prepare-runner.sh
+          sudo apt-get install -y gdisk parted e2fsprogs initramfs-tools-core
+      - name: Customize and verify the pinned Armbian image
+        run: bash scripts/build-image.sh hardware prebuilt
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: armbian-official-base-hardware
+          path: |
+            out/*.img.xz
+            out/*.sha256
+            out/*.md
+            out/*.json
+            out/*.tsv
+            out/*.txt
+            out/*.dts
+            out/kernel.config
+            out/versions.lock
+            out/hardware.yaml
+            out/hardware/
+            out/qt/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: failure()
+        with:
+          name: armbian-official-base-log
+          path: |
+            out/armbian-console.log
+            out/*report.md
+          if-no-files-found: ignore
+          retention-days: 1
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: image
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
+    with:
+      profile: hardware
+      source: official
+      artifact: armbian-official-base-hardware

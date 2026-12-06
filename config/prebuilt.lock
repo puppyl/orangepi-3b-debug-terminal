@@ -1,0 +1,5 @@
+ARMBIAN_IMAGE_URL=https://github.com/armbian/community/releases/download/26.11.0-trunk.137/Armbian_community_26.11.0-trunk.137_Orangepi3b_trixie_current_6.18.64_minimal.img.xz
+ARMBIAN_IMAGE_SHA256=b9b58662b3813291628116de85419e061aa516f725672984ec13f7b59b9e2bc3
+ARMBIAN_IMAGE_VERSION=26.11.0-trunk.137
+EXPECTED_KERNEL_PREFIX=6.18.64
+LINUX_UPSTREAM_COMMIT=fd7cfd39c88596fec816639ad83cbf3e9d316372
