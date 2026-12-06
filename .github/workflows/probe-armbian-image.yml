@@ -1,0 +1,30 @@
+name: Check official Armbian image source
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/probe-armbian-image.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - name: Identify the published Trixie minimal current image
+        run: |
+          alias_url=https://dl.armbian.com/orangepi3b/Trixie_current_minimal
+          curl --fail --silent --show-error --location --retry 3 \
+            "${alias_url}.sha" --output "$RUNNER_TEMP/armbian.sha"
+          entry=$(grep -E '^[[:xdigit:]]{64} [ *][A-Za-z0-9._-]+\.img\.xz$' "$RUNNER_TEMP/armbian.sha")
+          printf 'Official checksum record %s\n' "$entry"
+          location=$(curl --silent --show-error --head --write-out '%{redirect_url}' \
+            --output /dev/null "$alias_url")
+          case "$location" in
+            https://github.com/armbian/*/releases/download/*|https://*.armbian.com/*)
+              printf 'Download redirect %s\n' "${location%%\?*}" ;;
+            '') printf 'Download source %s\n' "$alias_url" ;;
+            *) printf 'The board link uses a separate download mirror.\n' ;;
+          esac
