@@ -1,0 +1,166 @@
+#!/usr/bin/python3
+"""Restricted local NetworkManager and power operations for the kiosk."""
+import fcntl
+import json
+import os
+import pathlib
+import re
+import subprocess
+import sys
+import tempfile
+
+UUID = "1766a211-3c2b-42c5-90b2-f157e866bb83"
+PROFILE = pathlib.Path("/etc/NetworkManager/system-connections/opi-terminal.nmconnection")
+NMCLI = "/usr/bin/nmcli"
+IW = "/usr/sbin/iw"
+
+
+def run(*command, check=True):
+    result = subprocess.run(command, capture_output=True, text=True, check=False,
+                            timeout=25, env={"LANG": "C.UTF-8", "LC_ALL": "C.UTF-8"})
+    if check and result.returncode != 0:
+        raise ValueError(f"{pathlib.Path(command[0]).name}: {result.stderr.strip()[:280]}")
+    return result.stdout.strip()
+
+
+def board_wifi():
+    devices = pathlib.Path("/sys/class/net").iterdir()
+    candidates = [p for p in devices if (p / "phy80211").exists()
+                  and "/usb" not in str((p / "device").resolve())]
+    if len(candidates) != 1:
+        raise ValueError("Expected one onboard Wi-Fi interface")
+    return candidates[0]
+
+
+def require_ap(device):
+    phy = (device / "phy80211").resolve().name
+    if not re.search(r"^\s*\*\s+AP\s*$", run(IW, "phy", phy, "info"), re.MULTILINE):
+        raise ValueError("The onboard Wi-Fi driver does not report AP mode")
+
+
+def install_profile(content):
+    old = PROFILE.read_bytes() if PROFILE.is_file() else None
+    with tempfile.NamedTemporaryFile(dir=PROFILE.parent, prefix=".opi-", delete=False) as stream:
+        stream.write(content)
+        temp = pathlib.Path(stream.name)
+    try:
+        os.replace(temp, PROFILE)
+        try:
+            run(NMCLI, "connection", "load", str(PROFILE))
+        except (ValueError, subprocess.TimeoutExpired):
+            if old is None:
+                PROFILE.unlink()
+            else:
+                with tempfile.NamedTemporaryFile(dir=PROFILE.parent, prefix=".opi-", delete=False) as prior:
+                    prior.write(old)
+                os.replace(prior.name, PROFILE)
+                run(NMCLI, "connection", "load", str(PROFILE), check=False)
+            raise
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+def save(device, raw):
+    values = json.loads(raw)
+    if not isinstance(values, dict) or set(values) != {"ssid", "password", "autostart"}:
+        raise ValueError("Invalid hotspot parameters")
+    ssid = values["ssid"]
+    password = values["password"]
+    autostart = values["autostart"]
+    if not isinstance(ssid, str) or not 1 <= len(ssid.encode()) <= 32 or not ssid.isprintable():
+        raise ValueError("SSID must be 1–32 UTF-8 bytes")
+    if not isinstance(password, str) or not re.fullmatch(r"[ -~]{8,63}", password):
+        raise ValueError("WPA2 password must be 8–63 printable ASCII characters")
+    if type(autostart) is not bool:
+        raise ValueError("Invalid auto-start selection")
+    escaped = password.replace("\\", "\\\\").replace(" ", "\\s")
+    identifier = "".join(f"{byte};" for byte in ssid.encode())
+    profile = f"""[connection]
+id=OPi-3B Hotspot
+uuid={UUID}
+type=wifi
+interface-name={device.name}
+autoconnect={str(autostart).lower()}
+autoconnect-priority=50
+
+[wifi]
+mode=ap
+band=bg
+ssid={identifier}
+
+[wifi-security]
+key-mgmt=wpa-psk
+proto=rsn;
+psk={escaped}
+
+[ipv4]
+method=shared
+address1=192.168.50.1/24
+
+[ipv6]
+method=disabled
+"""
+    # Do not print NetworkManager loader diagnostics on writes, which can
+    # contain parts of a malformed keyfile.
+    try:
+        install_profile(profile.encode())
+    except (ValueError, subprocess.TimeoutExpired):
+        raise ValueError("NetworkManager could not load the hotspot profile") from None
+
+
+def status(device):
+    print(f"Wi-Fi interface: {device.name}")
+    print(run(NMCLI, "-t", "-f", "GENERAL.STATE,IP4.ADDRESS", "device", "show", device.name))
+    active = run(NMCLI, "-t", "-f", "UUID", "connection", "show", "--active").splitlines()
+    if not PROFILE.is_file():
+        print("Hotspot profile: set a WPA2 password")
+    else:
+        print("Hotspot: " + ("active" if UUID in active else "inactive"))
+        print(run(NMCLI, "-t", "-f", "802-11-wireless.ssid,connection.autoconnect",
+                  "connection", "show", UUID, check=False))
+    if UUID in active:
+        stations = run(IW, "dev", device.name, "station", "dump", check=False)
+        for line in stations.splitlines():
+            if line.startswith("Station "):
+                print("Client " + line.split()[1])
+
+
+def main():
+    if os.geteuid() != 0 or len(sys.argv) != 2:
+        raise ValueError("Invalid local control command")
+    command = sys.argv[1]
+    if command in {"poweroff", "reboot"}:
+        run("/usr/bin/systemctl", command)
+        return
+    if command not in {"status", "save", "start", "stop"}:
+        raise ValueError("Unknown local control command")
+    device = board_wifi()
+    if command == "status":
+        status(device)
+        return
+    with open("/run/opi-terminal-control.lock", "a", encoding="utf-8") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if command == "save":
+            require_ap(device)
+            save(device, sys.stdin.buffer.read(4097))
+        else:
+            if not PROFILE.is_file():
+                raise ValueError("Set and save a WPA2 password first")
+            if command == "start":
+                require_ap(device)
+                run(NMCLI, "-w", "20", "connection", "up", "uuid", UUID, "ifname", device.name)
+            else:
+                active = run(NMCLI, "-t", "-f", "UUID", "connection", "show", "--active").splitlines()
+                if UUID in active:
+                    run(NMCLI, "-w", "20", "connection", "down", "uuid", UUID)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+        message = str(error)
+        if isinstance(error, json.JSONDecodeError):
+            message = "Invalid hotspot parameters"
+        print(message[:300], file=sys.stderr)
+        sys.exit(1)

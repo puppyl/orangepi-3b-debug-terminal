@@ -1,0 +1,38 @@
+name: Build Qt Application
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['app/**', 'scripts/build-qt.sh', '.github/workflows/build-qt.yml']
+  pull_request:
+    paths: ['app/**', 'scripts/build-qt.sh', '.github/workflows/build-qt.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.event.repository.visibility == 'public'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Build and test on Debian Trixie ARM64
+        run: |
+          image=debian:trixie-20260713-slim
+          docker pull "$image"
+          mkdir -p out/qt
+          docker image inspect --format '{{join .RepoDigests "\n"}}' "$image" > out/qt/base-image-digest.txt
+          docker run --rm \
+            --mount "type=bind,source=$GITHUB_WORKSPACE,target=/project" \
+            --workdir /project --env GITHUB_ACTIONS=true \
+            "$image" bash scripts/build-qt.sh
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: opi-terminal-arm64
+          path: out/qt/
+          if-no-files-found: error
+          retention-days: 3

@@ -1,0 +1,16 @@
+#!/bin/sh
+set -e
+if [ "$1" = configure ]; then
+    if ! getent passwd opi-terminal >/dev/null; then
+        adduser --system --group --no-create-home --home /var/lib/opi-terminal opi-terminal
+    fi
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload
+        udevadm control --reload
+        udevadm trigger --subsystem-match=input --action=change
+    fi
+    systemctl enable opi-terminal.service
+    if [ -d /run/systemd/system ] && [ -f /etc/opi-terminal/display.env ]; then
+        deb-systemd-invoke restart opi-terminal.service
+    fi
+fi

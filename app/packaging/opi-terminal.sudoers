@@ -1,0 +1,1 @@
+opi-terminal ALL=(root) NOPASSWD: /usr/libexec/opi-control status, /usr/libexec/opi-control save, /usr/libexec/opi-control start, /usr/libexec/opi-control stop, /usr/libexec/opi-control poweroff, /usr/libexec/opi-control reboot

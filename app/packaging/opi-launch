@@ -1,0 +1,74 @@
+#!/bin/bash
+set -euo pipefail
+shopt -s nullglob
+
+panel_node() {
+    local node="$1" compatible
+    node=$(realpath -e -- "$node/device") || return 1
+    for compatible in "$node/of_node/compatible" "$node/../of_node/compatible"; do
+        if [[ -r "$compatible" ]] &&
+           tr '\000' '\n' < "$compatible" | grep -qx panel-mipi-dbi-spi; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+discover() {
+    fb= card= touch=
+    local path name
+    for path in /sys/class/graphics/fb[0-9]*; do
+        name="${path##*/}"
+        if [[ -c "/dev/$name" ]] && panel_node "$path"; then
+            fb="/dev/$name"
+            break
+        fi
+    done
+    for path in /sys/class/drm/card[0-9]*; do
+        name="${path##*/}"
+        if [[ -c "/dev/dri/$name" ]] && panel_node "$path"; then
+            card="/dev/dri/$name"
+            break
+        fi
+    done
+    for path in /sys/class/input/event[0-9]*; do
+        if [[ -r "$path/device/name" ]] && grep -qix 'Goodix Capacitive TouchScreen' "$path/device/name"; then
+            touch="/dev/input/${path##*/}"
+            break
+        fi
+    done
+}
+
+backend="${OPI_QT_BACKEND:-auto}"
+case "$backend" in auto|fbdev|drm) ;; *) echo 'Unknown LinuxFB backend' >&2; exit 2;; esac
+for attempt in {1..30}; do
+    discover
+    ready=no
+    if [[ "$backend" != drm && -n "$fb" && -w "$fb" ]] ||
+       [[ "$backend" != fbdev && -n "$card" && -w "$card" ]]; then
+        ready=yes
+    fi
+    if [[ "$ready" == yes ]] && [[ "${OPI_REQUIRE_TOUCH:-yes}" == no || -r "$touch" ]]; then
+        break
+    fi
+    sleep 1
+done
+if [[ "$ready" != yes || ( "${OPI_REQUIRE_TOUCH:-yes}" == yes && ! -r "$touch" ) ]]; then
+    echo 'SPI display or GT911 device did not become available' >&2
+    exit 1
+fi
+export OPI_FB_DEVICE="$fb" OPI_DRM_DEVICE="$card" OPI_TOUCH_DEVICE="$touch"
+export QT_QPA_FB_DISABLE_INPUT=1
+if [[ -n "$touch" ]]; then
+    export QT_QPA_GENERIC_PLUGINS="evdevtouch:$touch"
+fi
+if [[ "$backend" != drm && -n "$fb" && -w "$fb" ]]; then
+    export QT_QPA_PLATFORM="linuxfb:fb=$fb"
+    export QT_QPA_FB_DRM=0
+else
+    export QT_QPA_PLATFORM=linuxfb QT_QPA_FB_DRM=1
+    export QT_QPA_EGLFS_KMS_CONFIG="${XDG_RUNTIME_DIR}/linuxfb-kms.json"
+    printf '{"device":"%s","hwcursor":false}\n' "$card" > "$QT_QPA_EGLFS_KMS_CONFIG"
+fi
+printf 'Qt LinuxFB platform %s / DRM mode %s / touch %s\n' "$QT_QPA_PLATFORM" "$QT_QPA_FB_DRM" "$touch"
+exec /usr/bin/opi-terminal

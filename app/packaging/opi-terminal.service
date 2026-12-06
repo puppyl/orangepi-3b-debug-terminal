@@ -1,0 +1,25 @@
+[Unit]
+Description=Orange Pi debug terminal on the SPI LCD
+After=systemd-udevd.service local-fs.target
+ConditionPathExists=/etc/opi-terminal/display.env
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=opi-terminal
+Group=opi-terminal
+SupplementaryGroups=video dialout
+StateDirectory=opi-terminal
+RuntimeDirectory=opi-terminal
+Environment=HOME=/var/lib/opi-terminal
+Environment=XDG_RUNTIME_DIR=/run/opi-terminal
+EnvironmentFile=/etc/opi-terminal/display.env
+ExecStart=/usr/libexec/opi-launch
+Restart=on-failure
+RestartSec=12
+UMask=0077
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
