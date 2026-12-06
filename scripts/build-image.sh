@@ -70,7 +70,7 @@ else
     fi
     image="${images[0]}"
 fi
-bash "$project/scripts/verify-image.sh" "$image" "$out" "$profile"
+bash "$project/scripts/verify-image.sh" "$image" "$out" "$profile" 2>&1 | tee "$out/verify-image.log"
 asset="OrangePi3B-v${BOARD_REVISION}_Armbian-Trixie_${profile}_${method}_${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}.img.xz"
 image_size=$(stat -c %s "$image")
 xz -T2 -4 -c -- "$image" > "$out/$asset"

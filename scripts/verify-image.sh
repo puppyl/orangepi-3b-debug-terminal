@@ -82,12 +82,17 @@ if [[ "$profile" != base ]]; then
     lddtree -R "$root" /usr/bin/opi-terminal "$plugins/platforms/libqlinuxfb.so" \
         "$plugins/generic/libqevdevtouchplugin.so" > "$out/qt-image-linked.txt"
     test -s "$out/qt-image-linked.txt"
-    if grep -Fq '=> None' "$out/qt-image-linked.txt"; then cat "$out/qt-image-linked.txt"; exit 1; fi
+    # Shared QPA plugins have no PT_INTERP. Only unresolved dependency rows fail.
+    if grep -Eq '^[[:space:]]+[^[:space:]]+[[:space:]]+=>[[:space:]]+None([[:space:]]|$)' "$out/qt-image-linked.txt"; then
+        cat "$out/qt-image-linked.txt"
+        exit 1
+    fi
 fi
 if [[ "$profile" == hardware ]]; then
     test -f "$root/etc/opi-terminal/display.env"
     test -f "$root/boot/overlay-user/opi-terminal.dtbo"
     sha256sum "$root/usr/lib/firmware/sitronix,st7796u.bin" > "$out/lcd-firmware-image.txt"
+    test -s "$root/boot/uInitrd"
     lsinitramfs "$root/boot/initrd.img-$version" > "$out/initramfs-files.txt"
     grep -Fq 'lib/firmware/sitronix,st7796u.bin' "$out/initramfs-files.txt"
     fdtoverlay -i "$dtb" -o "$out/hardware/opi-terminal-merged.dtb" \
