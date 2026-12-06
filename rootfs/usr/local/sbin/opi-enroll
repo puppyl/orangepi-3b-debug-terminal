@@ -1,9 +1,9 @@
 #!/bin/bash
 set -euo pipefail
 user=opiadmin
-marker=/var/lib/opi-terminal/admin-enrolled
+marker=/var/lib/opi-enrollment/complete
 if [[ -e "$marker" ]]; then exit 0; fi
-stty 1500000 cs8 -cstopb -parenb
+stty 1500000 cs8 -cstopb -parenb -crtscts -ixon -ixoff
 
 if ! id "$user" >/dev/null 2>&1; then
     adduser --disabled-password --gecos 'Terminal administrator' "$user"
@@ -15,3 +15,5 @@ until passwd "$user"; do
 done
 install -D -m 0644 /dev/null "$marker"
 echo 'Account ready. Use opiadmin and the password you chose over Ethernet SSH.'
+systemctl unmask serial-getty@ttyS2.service
+systemctl --no-block start serial-getty@ttyS2.service

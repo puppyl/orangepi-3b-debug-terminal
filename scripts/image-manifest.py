@@ -12,7 +12,7 @@ values = dict(line.split("=", 1) for line in
               (out / "versions.lock").read_text().splitlines() if "=" in line)
 digest = (out / (asset.name + ".sha256")).read_text().split()[0]
 manifest = {
-    "profile": "base",
+    "profile": sys.argv[5],
     "board": "Orange Pi 3B V1.1.1",
     "userspace": "Debian 13 Trixie arm64",
     "hardware_status": "awaiting on-board verification",
@@ -27,4 +27,11 @@ manifest = {
     "asset": {"name": asset.name, "sha256": digest, "bytes": asset.stat().st_size,
               "raw_bytes": int(sys.argv[3])},
 }
+qt_packages = out / "qt" / "packages.tsv"
+if qt_packages.is_file():
+    manifest["qt_runtime"] = [line for line in qt_packages.read_text().splitlines()
+                              if line.startswith(("libqt6core6t64\t", "libqt6serialport6\t"))]
+    manifest["qt_container"] = (out / "qt" / "base-image-digest.txt").read_text().strip()
+if (out / "hardware" / "resolved-hardware.json").is_file():
+    manifest["hardware"] = json.loads((out / "hardware" / "resolved-hardware.json").read_text())
 (out / "build-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")

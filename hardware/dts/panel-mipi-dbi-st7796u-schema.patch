@@ -1,0 +1,11 @@
+diff --git a/Documentation/devicetree/bindings/display/panel/panel-mipi-dbi-spi.yaml b/Documentation/devicetree/bindings/display/panel/panel-mipi-dbi-spi.yaml
+--- a/Documentation/devicetree/bindings/display/panel/panel-mipi-dbi-spi.yaml
++++ b/Documentation/devicetree/bindings/display/panel/panel-mipi-dbi-spi.yaml
+@@ -62,6 +62,7 @@ properties:
+           - saef,sftc154b
+           - sainsmart18
+           - shineworld,lh133k
++          - sitronix,st7796u
+       - const: panel-mipi-dbi-spi
+ 
+   reg:

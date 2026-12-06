@@ -1,0 +1,89 @@
+board:
+  model: orangepi3b
+  revision: "1.1.1"
+  soc: rk3566
+  architecture: arm64
+
+# The adapter mirrors each two-pin header row relative to the board.
+pin_numbering: adapter_mirrored_pairs
+
+lcd:
+  enabled: true
+  wiring_confirmed: true
+  module_model: null
+  controller: st7796u
+  interface: 4-wire
+  pixel_format: rgb565
+  width: 320
+  height: 480
+  width_mm: 48.96
+  height_mm: 73.44
+  spi_frequency: 10000000
+  spi_mode: 0
+  rotation: 0
+  reset_active_level: low
+  backlight_active_level: high
+  backlight_control: gpio-pwm
+  pwm_frequency: 1000
+  power: external
+  supply_voltage: null
+  io_voltage: null
+  pins:
+    sclk: 24
+    mosi: 20
+    miso: 22
+    cs: 23
+    dc: 17
+    reset: 21
+    backlight: 15
+    vcc: null
+    gnd: null
+  init_sequence_file: hardware/firmware/st7796u/datasheet-candidate.txt
+
+touchscreen:
+  enabled: true
+  wiring_confirmed: true
+  module_model: null
+  controller: gt911
+  i2c_frequency: 100000
+  i2c_address: 0x5d
+  display_width: 320
+  display_height: 480
+  raw_width: null
+  raw_height: null
+  max_touch_points: 5
+  power: external
+  supply_voltage: null
+  io_voltage: null
+  reset_active_level: low
+  interrupt_trigger: auto
+  inverted_x: false
+  inverted_y: false
+  swapped_xy: false
+  pins:
+    sda: 28
+    scl: 27
+    interrupt: 38
+    reset: 37
+    vcc: null
+    gnd: null
+
+usb_serial:
+  cp210x: true
+  ch341: true
+  ftdi_sio: true
+
+wifi:
+  chipset: uwe5622
+  hotspot:
+    ssid: OPi-3B
+    band: 2.4GHz
+    security: wpa2-psk
+    password: null
+    ipv4_address: 192.168.50.1/24
+    dhcp: true
+    autostart: true
+
+gui:
+  backend: auto
+  rendering: software

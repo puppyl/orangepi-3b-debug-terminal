@@ -1,0 +1,38 @@
+name: Build Complete Armbian Firmware
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: Firmware profile
+        type: choice
+        options: [hardware, qt-base]
+        default: hardware
+      publish:
+        description: Publish a pre-release after successful verification
+        type: boolean
+        default: true
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-all.yml'
+      - 'config/hardware.yaml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    uses: ./.github/workflows/validate.yml
+  qt:
+    needs: validate
+    permissions:
+      contents: write
+    uses: ./.github/workflows/build-qt.yml
+  image:
+    needs: qt
+    permissions:
+      contents: write
+    uses: ./.github/workflows/build-image.yml
+    with:
+      profile: ${{ inputs.profile || 'hardware' }}
+      publish: ${{ github.event_name == 'push' || inputs.publish }}

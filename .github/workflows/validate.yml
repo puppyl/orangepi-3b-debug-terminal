@@ -1,0 +1,41 @@
+name: Validate source and hardware configuration
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Workflow, shell and hardware checks
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y device-tree-compiler python3-yaml shellcheck
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
+          "$(go env GOPATH)/bin/actionlint"
+          shellcheck -x -P SCRIPTDIR scripts/*.sh armbian/userpatches/customize-image.sh \
+            app/packaging/opi-launch app/packaging/postinst app/packaging/prerm \
+            rootfs/usr/local/sbin/opi-enroll rootfs/usr/local/sbin/opi-diagnostics
+          python3 -m py_compile scripts/*.py app/packaging/opi-control
+          python3 scripts/hardware.py --selftest --output "$RUNNER_TEMP/opi-fixture" \
+            --report out/hardware-report.md
+          dtc -@ -I dts -O dtb -o "$RUNNER_TEMP/opi-fixture/opi-terminal.dtbo" \
+            "$RUNNER_TEMP/opi-fixture/opi-terminal.dtso"
+          fdtget -p "$RUNNER_TEMP/opi-fixture/opi-terminal.dtbo" /__fixups__ | grep -Fx spi3
+          (cd "$RUNNER_TEMP/opi-fixture" && sha256sum -c ./*.sha256)
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: hardware-validation-report
+          path: out/hardware-report.md
+          if-no-files-found: ignore
+          retention-days: 3

@@ -1,6 +1,8 @@
 #!/usr/bin/python3
 """Restricted local NetworkManager and power operations for the kiosk."""
 import fcntl
+import getpass
+import ipaddress
 import json
 import os
 import pathlib
@@ -13,6 +15,7 @@ UUID = "1766a211-3c2b-42c5-90b2-f157e866bb83"
 PROFILE = pathlib.Path("/etc/NetworkManager/system-connections/opi-terminal.nmconnection")
 NMCLI = "/usr/bin/nmcli"
 IW = "/usr/sbin/iw"
+DEFAULTS = pathlib.Path("/usr/share/opi-terminal/hotspot-defaults.json")
 
 
 def run(*command, check=True):
@@ -24,8 +27,11 @@ def run(*command, check=True):
 
 
 def board_wifi():
-    devices = pathlib.Path("/sys/class/net").iterdir()
-    candidates = [p for p in devices if (p / "phy80211").exists()
+    nm_devices = run(NMCLI, "-t", "-f", "DEVICE,TYPE", "device", "status").splitlines()
+    names = [line.split(":")[0] for line in nm_devices if line.endswith(":wifi")]
+    candidates = [pathlib.Path("/sys/class/net") / name for name in names
+                  if re.fullmatch(r"[\w.@-]{1,15}", name)]
+    candidates = [p for p in candidates if (p / "phy80211").exists()
                   and "/usb" not in str((p / "device").resolve())]
     if len(candidates) != 1:
         raise ValueError("Expected one onboard Wi-Fi interface")
@@ -73,6 +79,8 @@ def save(device, raw):
         raise ValueError("WPA2 password must be 8–63 printable ASCII characters")
     if type(autostart) is not bool:
         raise ValueError("Invalid auto-start selection")
+    device_defaults = json.loads(DEFAULTS.read_text()) if DEFAULTS.is_file() else {}
+    address = ipaddress.IPv4Interface(device_defaults.get("ipv4_address", "192.168.50.1/24"))
     escaped = password.replace("\\", "\\\\").replace(" ", "\\s")
     identifier = "".join(f"{byte};" for byte in ssid.encode())
     profile = f"""[connection]
@@ -95,7 +103,7 @@ psk={escaped}
 
 [ipv4]
 method=shared
-address1=192.168.50.1/24
+address1={address}
 
 [ipv6]
 method=disabled
@@ -132,7 +140,7 @@ def main():
     if command in {"poweroff", "reboot"}:
         run("/usr/bin/systemctl", command)
         return
-    if command not in {"status", "save", "start", "stop"}:
+    if command not in {"status", "save", "setup", "start", "stop"}:
         raise ValueError("Unknown local control command")
     device = board_wifi()
     if command == "status":
@@ -140,9 +148,23 @@ def main():
         return
     with open("/run/opi-terminal-control.lock", "a", encoding="utf-8") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        if command == "save":
+        if command in {"save", "setup"}:
             require_ap(device)
-            save(device, sys.stdin.buffer.read(4097))
+            if command == "setup":
+                if not sys.stdin.isatty():
+                    raise ValueError("Run hotspot setup from a terminal")
+                defaults = json.loads(DEFAULTS.read_text()) if DEFAULTS.is_file() else {}
+                name = defaults.get("ssid", "OPi-3B")
+                ssid = input(f"Hotspot SSID [{name}]: ").strip() or name
+                password = getpass.getpass("WPA2 password: ")
+                auto = defaults.get("autostart", True)
+                answer = input(f"Autostart on boot [{'Y/n' if auto else 'y/N'}]: ").strip().lower()
+                if answer:
+                    auto = answer == "y"
+                raw = json.dumps({"ssid": ssid, "password": password, "autostart": auto})
+            else:
+                raw = sys.stdin.buffer.read(4097)
+            save(device, raw)
         else:
             if not PROFILE.is_file():
                 raise ValueError("Set and save a WPA2 password first")
@@ -158,7 +180,7 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+    except (OSError, EOFError, ValueError, subprocess.TimeoutExpired) as error:
         message = str(error)
         if isinstance(error, json.JSONDecodeError):
             message = "Invalid hotspot parameters"

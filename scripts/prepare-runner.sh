@@ -19,4 +19,4 @@ sudo modprobe loop
 sudo losetup --find
 sudo mountpoint -q /
 sudo apt-get update
-sudo apt-get install -y device-tree-compiler u-boot-tools python3-yaml xz-utils
+sudo apt-get install -y device-tree-compiler u-boot-tools python3-yaml xz-utils pax-utils

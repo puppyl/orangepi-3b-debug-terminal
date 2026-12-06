@@ -1,0 +1,40 @@
+name: Build Armbian Kernel Packages
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  kernel:
+    if: github.event.repository.visibility == 'public'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: armbian/build
+          ref: 49b220bd2c350cf915b6554047641be7c6b978f6
+          path: .armbian
+          persist-credentials: false
+      - run: bash scripts/prepare-runner.sh
+      - name: Build or reuse matching kernel and DTB packages
+        run: |
+          source config/versions.lock
+          source config/build.conf
+          cd .armbian
+          test "$(git rev-parse HEAD)" = "$ARMBIAN_COMMIT"
+          sudo ./compile.sh requirements
+          sudo chown -R "$(id -u):$(id -g)" .
+          ./compile.sh kernel BOARD="$BOARD" BRANCH="$BRANCH" KERNELBRANCH="tag:$LINUX_TAG" \
+            KERNEL_CONFIGURE=no EXPERT=yes SHARE_LOG=no
+          find output/debs -type f -name '*.deb' -exec dpkg-deb --info {} \;
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: armbian-linux-packages
+          path: .armbian/output/debs/**/*.deb
+          if-no-files-found: error
+          retention-days: 1

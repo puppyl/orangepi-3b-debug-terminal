@@ -13,3 +13,4 @@ libinput-tools
 libdrm-tests
 usbutils
 kmod
+python3

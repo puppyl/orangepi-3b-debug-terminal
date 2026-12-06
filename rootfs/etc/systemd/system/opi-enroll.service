@@ -2,7 +2,7 @@
 Description=Initialize the terminal administrator over the board debug UART
 After=local-fs.target systemd-user-sessions.service
 Conflicts=serial-getty@ttyS2.service
-ConditionPathExists=!/var/lib/opi-terminal/admin-enrolled
+ConditionPathExists=!/var/lib/opi-enrollment/complete
 ConditionPathExists=/dev/ttyS2
 
 [Service]

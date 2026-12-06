@@ -22,7 +22,7 @@ jobs:
           persist-credentials: false
       - name: Build and test on Debian Trixie ARM64
         run: |
-          image=debian:trixie-20260713-slim
+          image=debian:trixie-20260713-slim@sha256:020c0d20b9880058cbe785a9db107156c3c75c2ac944a6aa7ab59f2add76a7bd
           docker pull "$image"
           mkdir -p out/qt
           docker image inspect --format '{{join .RepoDigests "\n"}}' "$image" > out/qt/base-image-digest.txt
@@ -36,3 +36,26 @@ jobs:
           path: out/qt/
           if-no-files-found: error
           retention-days: 3
+
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.workflow == 'Build Qt Application'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: opi-terminal-arm64
+          path: out
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd out
+          sha256sum -c SHA256SUMS
+          gh release create "v0.1.0-qt.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "Qt terminal ARM64 ${GITHUB_RUN_NUMBER}" \
+            --notes 'Debian 13 ARM64. Serial parser and Qt offscreen tests passed. LinuxFB and attached devices require board validation.' \
+            ./*.deb ./opi-terminal ./SHA256SUMS ./opi-ctest.log

@@ -110,7 +110,8 @@ HotspotPage::HotspotPage(QWidget *parent) : QWidget(parent)
 {
     auto *layout = new QVBoxLayout(this);
     auto *form = new QFormLayout;
-    ssid = new QLineEdit(QSettings().value("hotspot/ssid", "OPi-3B").toString(), this);
+    const auto defaults = QJsonDocument::fromJson(readText("/usr/share/opi-terminal/hotspot-defaults.json").toUtf8()).object();
+    ssid = new QLineEdit(QSettings().value("hotspot/ssid", defaults.value("ssid").toString("OPi-3B")).toString(), this);
     ssid->setProperty("touchKeyboard", true);
     ssid->setMaxLength(32);
     password = new QLineEdit(this);
@@ -119,7 +120,7 @@ HotspotPage::HotspotPage(QWidget *parent) : QWidget(parent)
     password->setMaxLength(63);
     password->setEchoMode(QLineEdit::Password);
     autostart = new QCheckBox(tr("Start on boot"), this);
-    autostart->setChecked(true);
+    autostart->setChecked(defaults.value("autostart").toBool(true));
     form->addRow(tr("SSID"), ssid);
     form->addRow(tr("WPA2"), password);
     layout->addLayout(form);

@@ -1,0 +1,10 @@
+# Candidate only. ST7796U V1.0 DCS command definitions and timing.
+# The Linux DRM driver sends reset during panel power-up and manages GRAM
+# address windows during updates. Obtain the actual module's power, VCOM,
+# gamma and inversion commands from its vendor as needed.
+command 11
+delay 120
+command 3A 55
+command 36 00
+command 29
+delay 20
