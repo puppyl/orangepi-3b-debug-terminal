@@ -7,7 +7,7 @@ runners in the public repository.
 | --- | --- |
 | Build Complete Armbian Firmware | ARM64 app and verified Armbian image. Choose `hardware` for the attached display and touch or `qt-base` for an image with just the app installed. |
 | Build Armbian Base Image | Minimal Trixie image with the communications stack and serial first boot. |
-| Build firmware from the official Armbian image | Hardware candidate assembled using the published, SHA-256-pinned Armbian Trixie minimal image and its existing kernel and bootloader. |
+| Build firmware from the official Armbian image | Hardware candidate or base image assembled using the published, SHA-256-pinned Armbian Trixie minimal image and its existing kernel and bootloader. |
 | Build Qt Application | Standalone ARM64 Debian package, executable, ABI inventory and tests. |
 | Build Armbian Kernel Packages | Armbian kernel and DTB packages for the locked current branch. |
 | Validate source and hardware configuration | Workflow and script checks, pin checks, a compiled fixture overlay and firmware version/checksum checks. |

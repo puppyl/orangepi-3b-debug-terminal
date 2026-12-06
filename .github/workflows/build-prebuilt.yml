@@ -1,6 +1,12 @@
 name: Build firmware from the official Armbian image
 on:
   workflow_dispatch:
+    inputs:
+      profile:
+        description: Firmware profile using the official Armbian image
+        type: choice
+        options: [hardware, base]
+        default: hardware
   push:
     branches: [main]
     paths:
@@ -14,12 +20,13 @@ permissions:
 
 jobs:
   qt:
+    if: inputs.profile == 'hardware' || (github.event_name == 'workflow_dispatch' && !inputs.profile)
     permissions:
       contents: write
     uses: ./.github/workflows/build-qt.yml
   image:
     needs: qt
-    if: github.event.repository.visibility == 'public'
+    if: always() && github.event.repository.visibility == 'public' && (needs.qt.result == 'success' || needs.qt.result == 'skipped')
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 35
     steps:
@@ -32,7 +39,8 @@ jobs:
           ref: 49b220bd2c350cf915b6554047641be7c6b978f6
           path: .armbian
           persist-credentials: false
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+      - if: needs.qt.result == 'success'
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         with:
           name: opi-terminal-arm64
           path: out/qt
@@ -41,10 +49,12 @@ jobs:
           bash scripts/prepare-runner.sh
           sudo apt-get install -y gdisk parted e2fsprogs initramfs-tools-core
       - name: Customize and verify the pinned Armbian image
-        run: bash scripts/build-image.sh hardware prebuilt
+        env:
+          PROFILE: ${{ inputs.profile || 'base' }}
+        run: bash scripts/build-image.sh "$PROFILE" prebuilt
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: armbian-official-base-hardware
+          name: armbian-official-${{ inputs.profile || 'base' }}
           path: |
             out/*.img.xz
             out/*.sha256
@@ -78,6 +88,6 @@ jobs:
       contents: write
     uses: ./.github/workflows/release.yml
     with:
-      profile: hardware
+      profile: ${{ inputs.profile || 'base' }}
       source: official
-      artifact: armbian-official-base-hardware
+      artifact: armbian-official-${{ inputs.profile || 'base' }}
