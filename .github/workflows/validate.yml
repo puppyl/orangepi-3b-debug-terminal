@@ -16,6 +16,24 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+      - name: Reject committed credentials
+        run: |
+          result=0
+          git grep -Il -E -- '-----BEGIN ([A-Z]+ )?PRIVATE KEY-----|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{35,}|AKIA[A-Z0-9]{16}' || result=$?
+          if [[ "$result" != 1 ]]; then
+            echo 'Credential scan matched files or could not complete.'
+            exit 1
+          fi
+      - name: Check project compatible against the locked Linux binding
+        run: |
+          path=Documentation/devicetree/bindings/display/panel/panel-mipi-dbi-spi.yaml
+          work="$RUNNER_TEMP/panel-binding"
+          mkdir -p "$work/$(dirname "$path")"
+          curl --fail --silent --show-error --retry 3 \
+            "https://raw.githubusercontent.com/gregkh/linux/18432203ad73e7a43af5a25973d8c8f0746a8121/$path" \
+            --output "$work/$path"
+          patch -d "$work" -p1 < hardware/dts/panel-mipi-dbi-st7796u-schema.patch
+          grep -F 'sitronix,st7796u' "$work/$path"
       - name: Workflow, shell and hardware checks
         run: |
           sudo apt-get update
