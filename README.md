@@ -12,7 +12,9 @@ serial access, a NetworkManager WPA2 hotspot, and system diagnostics.
 | base | Minimal system, communications and recovery tools |
 
 Use **Actions → Build Complete Armbian Firmware** to build the hardware
-or Qt-base image. Release files include the compressed image, its SHA-256 and
+or Qt-base image from source. **Build firmware from the official Armbian image**
+is also available for a hardware candidate with a locked upstream bootloader and kernel.
+Release files include the compressed image, its SHA-256 and
 a build and test report. The standalone Qt workflow builds an ARM64 Deb.
 
 Current releases are candidates until the V1.1.1 board passes the acceptance
