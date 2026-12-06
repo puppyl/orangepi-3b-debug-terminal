@@ -1,0 +1,97 @@
+name: Publish verified firmware artifact
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Original Actions run ID
+        required: true
+        type: string
+      artifact_id:
+        description: Verified image artifact ID
+        required: true
+        type: string
+      profile:
+        description: Firmware profile
+        required: true
+        type: choice
+        options: [hardware, qt-base, base]
+  push:
+    branches: [main]
+    paths: ['.github/firmware-release-request.json']
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event.repository.visibility == 'public'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Verify the original image job and artifact
+        id: origin
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUEST_RUN: ${{ inputs.run_id }}
+          REQUEST_ARTIFACT: ${{ inputs.artifact_id }}
+          REQUEST_PROFILE: ${{ inputs.profile }}
+        run: |
+          request=.github/firmware-release-request.json
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            REQUEST_RUN=$(jq -er '.run_id' "$request")
+            REQUEST_ARTIFACT=$(jq -er '.artifact_id' "$request")
+            REQUEST_PROFILE=$(jq -er '.profile' "$request")
+          fi
+          [[ "$REQUEST_RUN" =~ ^[1-9][0-9]*$ && "$REQUEST_ARTIFACT" =~ ^[1-9][0-9]*$ ]]
+          case "$REQUEST_PROFILE" in base|qt-base|hardware) ;; *) exit 2;; esac
+          api="repos/$GITHUB_REPOSITORY/actions"
+          run=$(gh api "$api/runs/$REQUEST_RUN")
+          build_sha=$(jq -er --arg repo "$GITHUB_REPOSITORY" '
+            select(.repository.full_name == $repo and .head_repository.full_name == $repo
+              and .head_branch == "main" and .status == "completed"
+              and (.event == "push" or .event == "workflow_dispatch")
+              and (.path == ".github/workflows/build-all.yml" or .path == ".github/workflows/build-image.yml"))
+              | .head_sha | select(test("^[a-f0-9]{40}$"))
+          ' <<< "$run")
+          build_number=$(jq -er '.run_number' <<< "$run")
+          build_attempt=$(jq -er '.run_attempt' <<< "$run")
+          jobs=$(gh api "$api/runs/$REQUEST_RUN/attempts/$build_attempt/jobs?per_page=100")
+          jq -e 'any(.jobs[]; (.name == "build" or .name == "image / build") and .conclusion == "success")' \
+            <<< "$jobs" >/dev/null
+          artifact=$(gh api "$api/artifacts/$REQUEST_ARTIFACT")
+          artifact_digest=$(jq -er --arg run "$REQUEST_RUN" --arg sha "$build_sha" --arg profile "$REQUEST_PROFILE" '
+            select((.workflow_run.id | tostring) == $run and .workflow_run.head_sha == $sha
+              and .name == ("armbian-image-" + $profile) and .expired == false)
+              | .digest | select(test("^sha256:[a-f0-9]{64}$"))
+          ' <<< "$artifact")
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            test "$build_sha" = "$(jq -er '.build_commit' "$request")"
+            test "$artifact_digest" = "$(jq -er '.artifact_digest' "$request")"
+          fi
+          {
+            printf 'run=%s\n' "$REQUEST_RUN"
+            printf 'artifact=%s\n' "$REQUEST_ARTIFACT"
+          } >> "$GITHUB_OUTPUT"
+          {
+            printf 'FIRMWARE_BUILD_SHA=%s\n' "$build_sha"
+            printf 'FIRMWARE_BUILD_RUN=%s\n' "$REQUEST_RUN"
+            printf 'FIRMWARE_BUILD_NUMBER=%s\n' "$build_number"
+            printf 'FIRMWARE_BUILD_ATTEMPT=%s\n' "$build_attempt"
+            printf 'PROFILE=%s\n' "$REQUEST_PROFILE"
+          } >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          run-id: ${{ steps.origin.outputs.run }}
+          artifact-ids: ${{ steps.origin.outputs.artifact }}
+          github-token: ${{ github.token }}
+          path: out
+      - name: Publish the original verified image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE: source
+        run: bash scripts/publish-firmware.sh out

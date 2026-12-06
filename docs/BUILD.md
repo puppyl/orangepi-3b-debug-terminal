@@ -31,6 +31,11 @@ locked source/config inputs. Armbian independently matches its prebuilt OCI
 artifacts to its own build inputs. The image verification runs through a
 read-only loop device. The release job verifies the file SHA-256 after
 downloading the build artifact and publishes the same artifact as a pre-release.
-Working agents may use the GitHub workflow run and its logs to inspect failures.
+If a source image build passes and publishing fails, use **Publish verified firmware
+artifact** on main with the original Actions run, image artifact ID, and profile.
+This publishes the validated archive from that run. When workflow files have
+changed on main, the publishing job creates the tag at an authorized main commit.
+The release notes and release-provenance.json record both the exact image build
+commit and the commit targeted by the release tag.
 
 [Armbian Build Framework](https://github.com/armbian/build) · [GitHub standard runner sizes](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) · [GitHub Actions limits](https://docs.github.com/en/actions/reference/limits)
