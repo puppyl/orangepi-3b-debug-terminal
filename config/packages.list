@@ -1,0 +1,15 @@
+openssh-server
+sudo
+network-manager
+dnsmasq-base
+iw
+rfkill
+iproute2
+iputils-ping
+gpiod
+i2c-tools
+evtest
+libinput-tools
+libdrm-tests
+usbutils
+kmod

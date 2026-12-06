@@ -1,0 +1,20 @@
+[Unit]
+Description=Initialize the terminal administrator over the board debug UART
+After=local-fs.target systemd-user-sessions.service
+Conflicts=serial-getty@ttyS2.service
+ConditionPathExists=!/var/lib/opi-terminal/admin-enrolled
+ConditionPathExists=/dev/ttyS2
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/opi-enroll
+StandardInput=tty
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/ttyS2
+TTYReset=yes
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

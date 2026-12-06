@@ -1,0 +1,17 @@
+#!/bin/bash
+set -euo pipefail
+user=opiadmin
+marker=/var/lib/opi-terminal/admin-enrolled
+if [[ -e "$marker" ]]; then exit 0; fi
+stty 1500000 cs8 -cstopb -parenb
+
+if ! id "$user" >/dev/null 2>&1; then
+    adduser --disabled-password --gecos 'Terminal administrator' "$user"
+fi
+usermod -aG sudo "$user"
+echo 'Orange Pi terminal. Choose a password for opiadmin to enable SSH.'
+until passwd "$user"; do
+    echo 'Password setup failed. Try again.'
+done
+install -D -m 0644 /dev/null "$marker"
+echo 'Account ready. Use opiadmin and the password you chose over Ethernet SSH.'

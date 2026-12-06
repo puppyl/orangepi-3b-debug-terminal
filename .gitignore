@@ -1,0 +1,7 @@
+/.armbian/
+/out/
+/app/build/
+__pycache__/
+*.deb
+*.img
+*.img.xz
