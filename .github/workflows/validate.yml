@@ -56,6 +56,31 @@ jobs:
             fdtget -p out/panel/opi-terminal.dtbo /__fixups__ | grep -Fx spi3
             (cd out/panel && sha256sum -c ./*.sha256)
           fi
+      - name: Get Linux device-tree sources
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: gregkh/linux
+          ref: 18432203ad73e7a43af5a25973d8c8f0746a8121
+          path: .kernel-dts
+          persist-credentials: false
+          sparse-checkout: |
+            arch/arm64/boot/dts/rockchip
+            include/dt-bindings
+            include/uapi/linux
+      - name: Apply the overlay to the locked upstream board tree
+        run: |
+          panel=out/panel
+          if [[ -f "$panel/opi-terminal.dtbo" ]]; then
+            cpp -nostdinc -undef -D__DTS__ -x assembler-with-cpp -I .kernel-dts/include \
+              .kernel-dts/arch/arm64/boot/dts/rockchip/rk3566-orangepi-3b-v1.1.dts \
+              -o "$RUNNER_TEMP/upstream-opi-mainline.dts"
+            dtc -q -@ -I dts -O dtb -o "$RUNNER_TEMP/upstream-opi-mainline.dtb" \
+              "$RUNNER_TEMP/upstream-opi-mainline.dts"
+            fdtoverlay -i "$RUNNER_TEMP/upstream-opi-mainline.dtb" \
+              -o "$panel/opi-terminal-upstream-preview.dtb" "$panel/opi-terminal.dtbo"
+            python3 scripts/verify-overlay.py "$panel/opi-terminal-upstream-preview.dtb" \
+              "$panel/resolved-hardware.json"
+          fi
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
         with:
