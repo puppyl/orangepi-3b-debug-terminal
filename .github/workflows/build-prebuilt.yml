@@ -5,7 +5,7 @@ on:
       profile:
         description: Firmware profile using the official Armbian image
         type: choice
-        options: [hardware, base]
+        options: [hardware, base, both]
         default: hardware
   push:
     branches: [main]
@@ -20,13 +20,17 @@ permissions:
 
 jobs:
   qt:
-    if: inputs.profile == 'hardware' || (github.event_name == 'workflow_dispatch' && !inputs.profile)
+    if: inputs.profile != 'base'
     permissions:
       contents: write
     uses: ./.github/workflows/build-qt.yml
   image:
     needs: qt
     if: always() && github.event.repository.visibility == 'public' && (needs.qt.result == 'success' || needs.qt.result == 'skipped')
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: ${{ fromJSON(inputs.profile == 'base' && '["base"]' || inputs.profile == 'hardware' && '["hardware"]' || '["base","hardware"]') }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 35
     steps:
@@ -39,7 +43,7 @@ jobs:
           ref: 49b220bd2c350cf915b6554047641be7c6b978f6
           path: .armbian
           persist-credentials: false
-      - if: needs.qt.result == 'success'
+      - if: matrix.profile == 'hardware'
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         with:
           name: opi-terminal-arm64
@@ -50,11 +54,11 @@ jobs:
           sudo apt-get install -y gdisk parted e2fsprogs initramfs-tools-core
       - name: Customize and verify the pinned Armbian image
         env:
-          PROFILE: ${{ inputs.profile || 'base' }}
+          PROFILE: ${{ matrix.profile }}
         run: bash scripts/build-image.sh "$PROFILE" prebuilt
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: armbian-official-${{ inputs.profile || 'base' }}
+          name: armbian-official-${{ matrix.profile }}
           path: |
             out/*.img.xz
             out/*.sha256
@@ -74,7 +78,7 @@ jobs:
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: failure()
         with:
-          name: armbian-official-base-log
+          name: armbian-official-${{ matrix.profile }}-log
           path: |
             out/armbian-console.log
             out/verify-image.log
@@ -82,12 +86,27 @@ jobs:
           if-no-files-found: ignore
           retention-days: 1
   publish:
-    if: github.ref == 'refs/heads/main'
+    if: always() && needs.image.result == 'success' && github.ref == 'refs/heads/main'
     needs: image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: write
-    uses: ./.github/workflows/release.yml
-    with:
-      profile: ${{ inputs.profile || 'base' }}
-      source: official
-      artifact: armbian-official-${{ inputs.profile || 'base' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: ${{ fromJSON(inputs.profile == 'base' && '["base"]' || inputs.profile == 'hardware' && '["hardware"]' || '["base","hardware"]') }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: armbian-official-${{ matrix.profile }}
+          path: out
+      - name: Publish checked firmware and its reports
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROFILE: ${{ matrix.profile }}
+          SOURCE: official
+        run: bash scripts/publish-firmware.sh out

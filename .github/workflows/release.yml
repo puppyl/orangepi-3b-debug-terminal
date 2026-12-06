@@ -21,6 +21,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
         with:
           name: ${{ inputs.artifact }}
@@ -30,22 +33,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PROFILE: ${{ inputs.profile }}
           SOURCE: ${{ inputs.source }}
-        run: |
-          cd out
-          case "$PROFILE" in base|qt-base|hardware) ;; *) exit 2;; esac
-          sha256sum -c ./*.img.xz.sha256
-          shopt -s nullglob
-          assets=(./*.img.xz ./*.sha256 ./*.md ./*.json ./*.tsv ./*.txt ./*.dts hardware.yaml versions.lock kernel.config)
-          if [[ -d hardware ]]; then
-            (cd hardware && sha256sum -c ./*.sha256)
-            assets+=(./hardware/*)
-          fi
-          if [[ -d qt ]]; then
-            (cd qt && sha256sum -c SHA256SUMS)
-            assets+=(./qt/*.deb ./qt/opi-terminal ./qt/SHA256SUMS ./qt/opi-ctest.log)
-          fi
-          case "$SOURCE" in source) flavor="$PROFILE";; official) flavor="$PROFILE-official";; *) exit 2;; esac
-          tag="v0.1.0-${flavor}.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
-          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --prerelease --title "Orange Pi 3B ${flavor} ${GITHUB_RUN_NUMBER}" \
-            --notes-file test-report.md "${assets[@]}"
+        run: bash scripts/publish-firmware.sh out
